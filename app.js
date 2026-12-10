@@ -3,7 +3,7 @@ const CFG = {
   url: 'https://qfjarxoymmabropgscek.supabase.co',
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmamFyeG95bW1hYnJvcGdzY2VrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMTU1NTgsImV4cCI6MjExMDg5MTU1OH0._ccBX9tTCE_0WxhgkP6hqpmRaTbM3bK5G6L3vExTafo',
   domain: 'erp.quatar.vn',
-  version: '0.8 · 10/12/2026'
+  version: '0.9 · 10/12/2026'
 };
 const SB = window.__SB_MOCK || (await import('https://esm.sh/@supabase/supabase-js@2.45.4')).createClient(CFG.url, CFG.key);
 
@@ -35,6 +35,7 @@ $('#drawer').addEventListener('click', e => { if (e.target.id === 'drawer') clos
 const RN = { ceo: 'CEO / Admin', gsv: 'Giám sát vùng', nvkd: 'Nhân viên KD', ke_toan: 'Kế toán', to_truong: 'Tổ trưởng', dai_ly: 'Đại lý' };
 const DEPTS = [
   ['dh', 'Điều hành', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+  ['cv', 'Công việc', '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'],
   ['kd', 'Kinh doanh', '<path d="M3 7h18l-2 11H5z"/><path d="M8 7a4 4 0 0 1 8 0"/>'],
   ['kt', 'Kế toán', '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2"/>'],
   ['kho', 'Kho', '<path d="M3 9l9-5 9 5v11H3z"/><path d="M8 20v-6h8v6"/>'],
@@ -43,6 +44,7 @@ const DEPTS = [
   ['ht', 'Nhân sự – Hệ thống', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>']];
 const VIEWS = {
   dash: { t: 'Tổng quan điều hành', g: 'dh' }, inbox: { t: 'Chờ CEO duyệt', g: 'dh' }, cost: { t: 'Giá thành & chi phí', g: 'dh' },
+  tasks: { t: 'Giao việc', g: 'cv' }, tasks_all: { t: 'Tổng hợp đầu việc', g: 'cv' },
   orders: { t: 'Đơn hàng', g: 'kd' }, dealers: { t: 'Đại lý & công nợ', g: 'kd' }, route: { t: 'Đi tuyến & ảnh', g: 'kd' }, policy: { t: 'Chính sách giá, CK, thưởng vụ', g: 'kd' }, kpi: { t: 'KPI', g: 'kd' },
   buy: { t: 'Mua hàng', g: 'kt' }, ship: { t: 'Giao vận – xe thuê', g: 'kt' }, misa: { t: 'Xuất dữ liệu MISA', g: 'kt' },
   stock: { t: 'Tồn kho & vị trí', g: 'kho' }, nhap: { t: 'Nhập kho', g: 'kho' }, xuat: { t: 'Xuất kho', g: 'kho' }, chuyen: { t: 'Điều chuyển kho, vị trí', g: 'kho' },
@@ -184,7 +186,7 @@ V.dash = async () => {
   const tr = v => Math.abs(v) >= 1e9 ? num(v / 1e9, 2) + ' tỷ' : Math.abs(v) >= 1e6 ? num(v / 1e6, 1) + ' tr' : vnd(v);
   // Cảnh báo
   const al = [];
-  if (ME.role === 'ceo') { if (wait.ceo) al.push(['var(--coral)', `<b>${wait.ceo} đơn</b> vượt chính sách chờ CEO duyệt`, 'orders']); lsx.forEach(l => al.push(['var(--coral)', `Lệnh <b>${esc(l.id)}</b> ${esc(prodName(l.sku))} ${num(l.so_luong)} – chờ CEO duyệt`, 'prod'])); }
+  if (ME.role === 'ceo') { const tl = (await qd(SB.from('tasks').select('id').in('status', ['moi', 'dang_lam']).lt('han', new Date().toISOString()))).length; if (tl) al.push(['var(--coral)', `<b>${tl} đầu việc</b> quá hạn chưa hoàn thành`, 'tasks_all']); if (wait.ceo) al.push(['var(--coral)', `<b>${wait.ceo} đơn</b> vượt chính sách chờ CEO duyệt`, 'orders']); lsx.forEach(l => al.push(['var(--coral)', `Lệnh <b>${esc(l.id)}</b> ${esc(prodName(l.sku))} ${num(l.so_luong)} – chờ CEO duyệt`, 'prod'])); }
   debtRows.filter(r => +r.qua_han_ngay > 0).sort((a, b) => b.qua_han_tien - a.qua_han_tien).slice(0, 6).forEach(r => { const d = dlr(r.dealer_id); al.push([+r.qua_han_ngay > (+d?.khoa_qua_han_ngay || 30) ? 'var(--coral)' : 'var(--amber)', `<b>${esc(r.ten)}</b> nợ quá hạn ${r.qua_han_ngay} ngày (${tr(r.qua_han_tien)})${+r.qua_han_ngay > (+d?.khoa_qua_han_ngay || 30) ? ' – đơn mới sẽ phải chờ CEO' : ''}`, 'dealers']); });
   low.slice(0, 6).forEach(x => al.push(['var(--amber)', `<b>${esc(x.ten)}</b> còn ${num(ton(x.code))} ${esc(x.dvt || '')}, dưới mức báo ${num(x.min)}${x.vt ? ' – vị trí ' + esc(x.vt) : ''}`, 'stock']));
   (D.products || []).filter(p => p.het_han_luu_hanh && p.het_han_luu_hanh <= new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10)).forEach(p => al.push(['var(--amber)', `<b>${esc(p.ten)}</b> hết hạn lưu hành ${fdate(p.het_han_luu_hanh)}`, 'dm_tp']));
@@ -1391,7 +1393,11 @@ async function buildNotices() {
       if (o.status === 'tra_lai' && (o.created_by === ME.id || o.nvkd_id === ME.id)) add('or:' + o.id, 'red', `Đơn <b>${esc(o.id)}</b> bị trả lại – cần sửa và gửi lại`, 'orders', o.created_at);
     });
   }
+  { const T = await st('tasks', q => q.select('*').or(`assignee.eq.${ME.id},created_by.eq.${ME.id}`).limit(500));
+    T.filter(t => t.assignee === ME.id && ['moi', 'dang_lam'].includes(t.status)).forEach(t => add('t:' + t.id, isLate(t) ? 'red' : 'blue', `Việc <b>${esc(t.id)}</b> ${isLate(t) ? '<b class="bad">quá hạn</b>' : 'hạn ' + fdt(t.han)}: ${esc(t.noi_dung.slice(0, 80))}<br><span class="note">giao bởi ${esc(userName(t.created_by))}</span>`, 'tasks', t.created_at));
+    T.filter(t => t.created_by === ME.id && t.assignee !== ME.id && t.status === 'hoan_thanh' && Date.now() - new Date(t.done_at) < 3 * 864e5).forEach(t => add('td:' + t.id, 'blue', `Việc <b>${esc(t.id)}</b> đã hoàn thành bởi ${esc(userName(t.assignee))}`, 'tasks', t.done_at)); }
   if (r === 'ceo') {
+    (await st('tasks', q => q.select('id,assignee,han,noi_dung,status').in('status', ['moi', 'dang_lam']).lt('han', new Date().toISOString()))).filter(t => t.assignee !== ME.id).forEach(t => add('tq:' + t.id, 'red', `Việc quá hạn <b>${esc(t.id)}</b> · ${esc(userName(t.assignee))}: ${esc(t.noi_dung.slice(0, 70))}`, 'tasks_all', t.han));
     (await st('production_orders', q => q.select('id,sku,created_at').eq('status', 'cho_ceo'))).forEach(p => add('l:' + p.id, 'red', `Lệnh SX <b>${esc(p.id)}</b> ${esc(prodName(p.sku))} chờ CEO duyệt`, 'inbox', p.created_at));
     (await st('defects', q => q.select('id,de_xuat,ts').eq('status', 'cho_ceo'))).forEach(d => add('d:' + d.id, 'red', `Hàng lỗi <b>${esc(d.id)}</b> đề xuất ${esc(d.de_xuat)} – chờ CEO duyệt`, 'defect', d.ts));
     (await st('stocktakes', q => q.select('id,ky,mo_luc').eq('status', 'cho_ceo'))).forEach(k => add('k:' + k.id, 'red', `Kiểm kê <b>${esc(k.ky)}</b> chờ CEO duyệt`, 'count', k.mo_luc));
@@ -1462,6 +1468,125 @@ window.__pushSubscribe = async (quiet) => {
   } catch (e) { if (!quiet) toast(errMsg(e)); return false; }
 };
 async function pushTest() { const { data, error } = await SB.functions.invoke('push-remind', { body: { action: 'test' } }); let m = data?.error; if (error) { try { m = (await error.context.json()).error; } catch { m = error.message; } } toast(m ? m : `Đã gửi thử tới ${data.sent}/${data.devices} thiết bị`); }
+
+// ---------- GIAO VIỆC ----------
+const TST = { moi: ['Mới giao', 'p-info'], dang_lam: ['Đang làm', 'p-wait'], hoan_thanh: ['Hoàn thành', 'p-ok'], huy: ['Đã hủy', 'p-bad'] };
+const isLate = t => ['moi', 'dang_lam'].includes(t.status) && new Date(t.han) < new Date();
+const lateTxt = t => { const h = (Date.now() - new Date(t.han)) / 3600e3; return h < 24 ? Math.ceil(h) + ' giờ' : Math.floor(h / 24) + ' ngày'; };
+const fdt = t => t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+const tStatus = t => isLate(t) ? `<span class="pill p-bad">Quá hạn ${lateTxt(t)}</span>` : t.status === 'hoan_thanh' && t.done_at && new Date(t.done_at) > new Date(t.han) ? `<span class="pill p-wait">Xong trễ hạn</span>` : `<span class="pill ${TST[t.status][1]}">${TST[t.status][0]}</span>`;
+const safeName = n => noAcc(n).replace(/[^a-z0-9.\-]+/g, '-').replace(/-+/g, '-').slice(-80) || 'file';
+async function uploadTaskFiles(fileList, tag) {
+  const out = [];
+  for (const f of [...fileList]) {
+    if (f.size > 10 * 1048576) throw new Error(`File "${f.name}" lớn hơn 10 MB`);
+    let blob = f, type = f.type || 'application/octet-stream', name = f.name;
+    if (/^image\/(jpeg|png|webp|heic)/.test(type) && f.size > 400 * 1024) { try { blob = await compressImg(f, 1600, 0.75); type = 'image/jpeg'; name = name.replace(/\.\w+$/, '') + '.jpg'; } catch { } }
+    const path = `${ME.id}/${tag}/${Date.now()}-${safeName(name)}`;
+    const { error } = await SB.storage.from('viec').upload(path, blob, { contentType: type });
+    if (error) throw new Error(`Không tải được "${f.name}": ${errMsg(error)}`);
+    out.push({ path, name, type, size: blob.size });
+  }
+  return out;
+}
+async function filesHtml(files) {
+  if (!files?.length) return '';
+  const urls = await Promise.all(files.map(f => SB.storage.from('viec').createSignedUrl(f.path, 3600).then(r => r.data?.signedUrl, () => null)));
+  return `<div class="tfiles">${files.map((f, i) => /^image\//.test(f.type) && urls[i] ? `<a href="${urls[i]}" target="_blank" rel="noopener"><img src="${urls[i]}" alt="${esc(f.name)}"></a>` : `<a class="tfile" href="${urls[i] || '#'}" target="_blank" rel="noopener">📎 ${esc(f.name)} <span class="note">${num(f.size / 1024)} KB</span></a>`).join('')}</div>`;
+}
+const people = () => (D.profiles || []).filter(p => p.active !== false).sort((a, b) => a.ho_ten.localeCompare(b.ho_ten, 'vi'));
+const personLbl = p => `${p.ho_ten} – ${rl(p)}`;
+let tkS = { tab: 'mine', st: 'open', q: '' };
+V.tasks = async () => {
+  await loadMaster('profiles');
+  const T = await qd(SB.from('tasks').select('*').or(`assignee.eq.${ME.id},created_by.eq.${ME.id}`).order('han').limit(1000));
+  const st = tkS, base = T.filter(t => st.tab === 'mine' ? t.assignee === ME.id : t.created_by === ME.id);
+  const f = { open: t => ['moi', 'dang_lam'].includes(t.status), late: isLate, done: t => t.status === 'hoan_thanh', all: () => true };
+  let rs = base.filter(f[st.st]); if (st.q) { const q = noAcc(st.q); rs = rs.filter(t => noAcc(t.id + ' ' + t.noi_dung + ' ' + userName(t.assignee) + ' ' + userName(t.created_by)).includes(q)); }
+  if (st.st !== 'open' && st.st !== 'late') rs.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  const nMine = T.filter(t => t.assignee === ME.id && f.open(t)).length, nGave = T.filter(t => t.created_by === ME.id && f.open(t)).length, nLate = base.filter(isLate).length;
+  $('#view').innerHTML = `<div class="row between" style="margin-bottom:10px"><div class="row">${chipsHtml([['mine', `Việc của tôi ${nMine}`], ['gave', `Việc tôi giao ${nGave}`]], st.tab, 'tkt')}${chipsHtml([['open', 'Đang mở'], ['late', `Quá hạn ${nLate}`], ['done', 'Hoàn thành'], ['all', 'Tất cả']], st.st, 'tks')}${searchBox('tkq', st.q, 'Tìm mã, nội dung, người…')}</div><button class="btn pri" id="tknew">+ Giao việc</button></div>
+  ${nLate && st.tab === 'mine' ? `<div class="card" style="border-left:4px solid var(--coral);margin-bottom:10px"><b class="bad">Bạn có ${nLate} việc quá hạn chưa hoàn thành</b></div>` : ''}
+  <div class="scroll"><table class="stack"><thead><tr><th>Mã</th><th>Ngày giao</th><th>Nội dung</th><th>${st.tab === 'mine' ? 'Người giao' : 'Người phụ trách'}</th><th>Hạn hoàn thành</th><th>Trạng thái</th></tr></thead><tbody>
+  ${rs.map(t => `<tr class="click ${isLate(t) ? 'late' : ''}" data-tk="${esc(t.id)}"><td data-l="Mã"><b>${esc(t.id)}</b>${t.files?.length ? ' <span class="note">📎' + t.files.length + '</span>' : ''}</td><td data-l="Ngày giao">${fdate(t.ngay_giao || t.created_at)}</td><td data-l="Nội dung">${esc(t.noi_dung)}${t.ghi_chu ? `<br><span class="note">${esc(t.ghi_chu)}</span>` : ''}</td><td data-l="${st.tab === 'mine' ? 'Người giao' : 'Phụ trách'}">${esc(userName(st.tab === 'mine' ? t.created_by : t.assignee))}</td><td data-l="Hạn" class="${isLate(t) ? 'bad' : ''}">${fdt(t.han)}</td><td>${tStatus(t)}</td></tr>`).join('') || '<tr><td colspan="6" class="note">Không có đầu việc.</td></tr>'}</tbody></table></div>`;
+  $$('[data-tkt]').forEach(b => b.onclick = () => { st.tab = b.dataset.tkt; V.tasks(); });
+  $$('[data-tks]').forEach(b => b.onclick = () => { st.st = b.dataset.tks; V.tasks(); });
+  $('#tkq').onchange = () => { st.q = $('#tkq').value; V.tasks(); };
+  $('#tknew').onclick = () => taskForm(null);
+  $$('[data-tk]').forEach(tr => tr.onclick = () => taskOpen(tr.dataset.tk));
+};
+function taskForm(t) {
+  const isNew = !t, ps = people(), d0 = new Date(Date.now() + 7 * 3600e3 + 864e5).toISOString().slice(0, 10) + 'T17:00';
+  const hanVal = t ? new Date(new Date(t.han).getTime() + 7 * 3600e3).toISOString().slice(0, 16) : d0;
+  openSheet(`<div class="row between"><h2>${isNew ? 'Giao việc mới' : 'Sửa đầu việc ' + esc(t.id)}</h2><button class="btn sm" id="close">Đóng</button></div>
+  <div class="f2"><div class="field"><label>Mã số đầu việc</label><div class="pwbox" style="font-size:15px">${isNew ? 'Tự động khi lưu (CV-' + today().slice(2, 4) + today().slice(5, 7) + '-…)' : esc(t.id)}</div></div>
+  <div class="field"><label>Ngày giao việc</label><div class="pwbox" style="font-size:15px">${fdate(t?.ngay_giao || today())}</div></div>
+  <div class="field full"><label for="tk-nd">Nội dung đầu việc *</label><textarea id="tk-nd" rows="3" style="${inputCss};width:100%;font:inherit">${esc(t?.noi_dung || '')}</textarea></div>
+  <div class="field"><label for="tk-han">Thời gian hoàn thành *</label><input id="tk-han" type="datetime-local" value="${hanVal}"></div>
+  <div class="field"><label for="tk-ng">Người phụ trách *</label><input id="tk-ng" list="tk-ngl" value="${esc(t ? personLbl(ps.find(p => p.id === t.assignee) || { ho_ten: userName(t.assignee) }) : '')}" placeholder="Gõ tên để chọn…" autocomplete="off"><datalist id="tk-ngl">${ps.map(p => `<option value="${esc(personLbl(p))}"></option>`).join('')}</datalist></div>
+  <div class="field full"><label for="tk-gc">Ghi chú</label><input id="tk-gc" value="${esc(t?.ghi_chu || '')}"></div>
+  <div class="field full"><label for="tk-f">File / ảnh đính kèm (không bắt buộc, mỗi file ≤ 10 MB)</label><input id="tk-f" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></div></div>
+  ${t?.files?.length ? `<p class="note">Đang có ${t.files.length} file; file chọn thêm sẽ được bổ sung.</p>` : ''}
+  <div class="err bad" id="tk-e" style="min-height:20px"></div><button class="btn pri" id="tk-go">${isNew ? 'Giao việc' : 'Lưu thay đổi'}</button>`, true);
+  $('#tk-go').onclick = async () => {
+    const e = m => $('#tk-e').textContent = m, nd = $('#tk-nd').value.trim(), hv = $('#tk-han').value, who = ps.find(p => personLbl(p) === $('#tk-ng').value.trim() || p.ho_ten === $('#tk-ng').value.trim());
+    if (!nd) return e('Nhập nội dung đầu việc'); if (!hv) return e('Chọn thời gian hoàn thành'); if (!who) return e('Chọn người phụ trách trong danh sách');
+    const han = new Date(hv + ':00+07:00').toISOString(); if (isNew && new Date(han) < new Date()) return e('Thời gian hoàn thành phải sau thời điểm hiện tại');
+    $('#tk-go').disabled = true; e('');
+    try {
+      const nf = $('#tk-f').files.length ? await uploadTaskFiles($('#tk-f').files, isNew ? 'moi' : t.id) : [];
+      if (isNew) { const { data, error } = await SB.rpc('create_task', { p_noi_dung: nd, p_han: han, p_assignee: who.id, p_ghi_chu: $('#tk-gc').value.trim() || null, p_files: nf }); if (error) throw error; toast(`Đã giao ${data} cho ${who.ho_ten}`); }
+      else { const { error } = await SB.rpc('update_task', { p_id: t.id, p: { noi_dung: nd, han, assignee: who.id, ghi_chu: $('#tk-gc').value.trim(), files: [...(t.files || []), ...nf] } }); if (error) throw error; toast('Đã lưu'); }
+      closeSheet(); refreshNotices(true); route();
+    } catch (x) { $('#tk-go').disabled = false; e(errMsg(x)); }
+  };
+}
+async function taskOpen(id) {
+  const [[t], L] = await Promise.all([qd(SB.from('tasks').select('*').eq('id', id)), qd(SB.from('task_logs').select('*').eq('task_id', id).order('ts'))]);
+  if (!t) return toast('Không mở được đầu việc');
+  const owner = t.created_by === ME.id || ME.role === 'ceo', doer = t.assignee === ME.id, open = ['moi', 'dang_lam'].includes(t.status);
+  openSheet(`<div class="row between"><h2>${esc(t.id)}</h2><button class="btn sm" id="close">Đóng</button></div>
+  <div>${tStatus(t)}</div>
+  <div class="card" style="margin:10px 0"><p style="margin:0 0 8px;font-size:16px;white-space:pre-wrap">${esc(t.noi_dung)}</p>
+   <div class="f2" style="font-size:14px"><div><b>Ngày giao:</b> ${fdate(t.ngay_giao || t.created_at)}</div><div><b>Hạn hoàn thành:</b> <span class="${isLate(t) ? 'bad' : ''}">${fdt(t.han)}</span></div>
+   <div><b>Người giao:</b> ${esc(userName(t.created_by))}</div><div><b>Người phụ trách:</b> ${esc(userName(t.assignee))}</div>
+   ${t.done_at ? `<div><b>Hoàn thành lúc:</b> ${fdt(t.done_at)}</div>` : ''}</div>
+   ${t.ghi_chu ? `<p style="margin:8px 0 0"><b>Ghi chú:</b> ${esc(t.ghi_chu)}</p>` : ''}${t.ket_qua ? `<p style="margin:8px 0 0"><b>Kết quả:</b> ${esc(t.ket_qua)}</p>` : ''}
+   <div id="tk-files"></div></div>
+  <div id="tk-x"></div><div class="err bad" id="tk-e2" style="min-height:20px"></div>
+  <div class="row">${doer && t.status === 'moi' ? '<button class="btn" data-ta="start">Bắt đầu làm</button>' : ''}${doer && open ? '<button class="btn pri" data-ta="done">Báo hoàn thành</button>' : ''}${owner && open ? '<button class="btn" data-ta="edit">Sửa / chuyển người</button><button class="btn bad" data-ta="cancel">Hủy việc</button>' : ''}${owner && !open ? '<button class="btn" data-ta="reopen">Mở lại</button>' : ''}</div>
+  <h3 style="font-size:15px;margin:16px 0 6px">Lịch sử</h3>${L.map(l => `<div class="alert"><span class="note" style="min-width:100px">${ftime(l.ts)}</span><span><b>${esc(l.action)}</b> · ${esc(userName(l.user_id))}${l.ghi_chu ? '<br><span class="note">' + esc(l.ghi_chu) + '</span>' : ''}</span></div>`).join('')}`, true);
+  filesHtml(t.files).then(h => { const el = $('#tk-files'); if (el) el.innerHTML = h; });
+  const e = m => $('#tk-e2').textContent = m, call = async (p, msg) => { const { error } = await SB.rpc('update_task', { p_id: t.id, p }); if (error) return e(errMsg(error)); closeSheet(); toast(msg); refreshNotices(true); route(); };
+  $$('#sheet [data-ta]').forEach(b => b.onclick = () => {
+    const a = b.dataset.ta;
+    if (a === 'start') return call({ status: 'dang_lam' }, 'Đã chuyển sang Đang làm');
+    if (a === 'reopen') return call({ status: 'moi', log: 'Mở lại' }, 'Đã mở lại');
+    if (a === 'edit') return taskForm(t);
+    if (a === 'cancel') { $('#tk-x').innerHTML = `<div class="card"><div class="field"><label for="tk-ly">Lý do hủy</label><input id="tk-ly"></div><button class="btn bad" id="tk-ok">Xác nhận hủy</button></div>`; $('#tk-ok').onclick = () => { const v = $('#tk-ly').value.trim(); if (!v) return e('Nhập lý do'); call({ status: 'huy', log: v }, 'Đã hủy đầu việc'); }; }
+    if (a === 'done') { $('#tk-x').innerHTML = `<div class="card"><div class="field"><label for="tk-kq">Kết quả thực hiện *</label><input id="tk-kq" placeholder="vd: đã kiểm, tồn Kali 6,1 tấn"></div><div class="field"><label for="tk-kf">Ảnh / file kết quả (không bắt buộc)</label><input id="tk-kf" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"></div><button class="btn pri" id="tk-ok">Xác nhận hoàn thành</button></div>`;
+      $('#tk-ok').onclick = async () => { const kq = $('#tk-kq').value.trim(); if (!kq) return e('Ghi kết quả thực hiện'); $('#tk-ok').disabled = true; try { const nf = $('#tk-kf').files.length ? await uploadTaskFiles($('#tk-kf').files, t.id) : []; await call({ status: 'hoan_thanh', ket_qua: kq, ...(nf.length ? { files: [...(t.files || []), ...nf] } : {}) }, 'Đã báo hoàn thành'); } catch (x) { $('#tk-ok').disabled = false; e(errMsg(x)); } }; }
+  });
+}
+// Tổng hợp đầu việc (CEO)
+let taS = { who: '', st: 'open', q: '' };
+V.tasks_all = async () => {
+  await loadMaster('profiles');
+  const T = await qd(SB.from('tasks').select('*').order('han').limit(3000)), late = T.filter(isLate), st = taS;
+  const byP = {}; T.forEach(t => { const k = t.assignee; byP[k] ||= { tong: 0, mo: 0, tre: 0, xong: 0, dung: 0 }; const b = byP[k]; if (t.status === 'huy') return; b.tong++; if (['moi', 'dang_lam'].includes(t.status)) b.mo++; if (isLate(t)) b.tre++; if (t.status === 'hoan_thanh') { b.xong++; if (new Date(t.done_at) <= new Date(t.han)) b.dung++; } });
+  const f = { open: t => ['moi', 'dang_lam'].includes(t.status), late: isLate, done: t => t.status === 'hoan_thanh', all: () => true };
+  let rs = T.filter(f[st.st]).filter(t => !st.who || t.assignee === st.who); if (st.q) { const q = noAcc(st.q); rs = rs.filter(t => noAcc(t.id + ' ' + t.noi_dung + ' ' + userName(t.assignee)).includes(q)); }
+  $('#view').innerHTML = `${late.length ? `<div class="card" style="border-left:4px solid var(--coral);margin-bottom:14px"><h3 class="bad" style="margin-top:0">⚠ ${late.length} đầu việc quá hạn chưa hoàn thành</h3>${late.slice(0, 15).map(t => `<div class="alert click" data-tk="${esc(t.id)}"><span class="dot" style="background:var(--coral)"></span><span style="flex:1"><b>${esc(t.id)}</b> · ${esc(userName(t.assignee))}: ${esc(t.noi_dung.slice(0, 90))}<br><span class="note">hạn ${fdt(t.han)} · trễ ${lateTxt(t)} · giao bởi ${esc(userName(t.created_by))}</span></span></div>`).join('')}${late.length > 15 ? `<p class="note">… và ${late.length - 15} việc khác (lọc "Quá hạn" bên dưới).</p>` : ''}</div>` : '<div class="card" style="margin-bottom:14px"><b class="ok">✓ Không có đầu việc quá hạn</b></div>'}
+  <div class="card" style="margin-bottom:14px"><h3>Theo người phụ trách</h3><div class="scroll"><table class="stack"><thead><tr><th>Người phụ trách</th><th class="n">Tổng</th><th class="n">Đang mở</th><th class="n">Quá hạn</th><th class="n">Đã xong</th><th class="n">Đúng hạn</th></tr></thead><tbody>${Object.entries(byP).sort((a, b) => b[1].tre - a[1].tre || b[1].mo - a[1].mo).map(([k, b]) => `<tr class="click" data-who="${k}"><td data-l="Người">${esc(userName(k))}<br><span class="note">${esc(rl(D.profiles.find(p => p.id === k)))}</span></td><td class="n" data-l="Tổng">${b.tong}</td><td class="n" data-l="Đang mở">${b.mo}</td><td class="n ${b.tre ? 'bad' : ''}" data-l="Quá hạn"><b>${b.tre}</b></td><td class="n" data-l="Đã xong">${b.xong}</td><td class="n" data-l="Đúng hạn">${b.xong ? Math.round(b.dung / b.xong * 100) + '%' : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="note">Chưa có đầu việc nào.</td></tr>'}</tbody></table></div></div>
+  <div class="row between" style="margin-bottom:10px"><div class="row"><select id="ta-w" style="${inputCss}"><option value="">Tất cả người phụ trách</option>${people().map(p => `<option value="${p.id}" ${p.id === st.who ? 'selected' : ''}>${esc(p.ho_ten)}</option>`).join('')}</select>${chipsHtml([['open', 'Đang mở'], ['late', 'Quá hạn'], ['done', 'Hoàn thành'], ['all', 'Tất cả']], st.st, 'tas')}${searchBox('taq', st.q, 'Tìm…')}</div><button class="btn" id="ta-x">Tải Excel (CSV)</button></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Mã</th><th>Ngày giao</th><th>Nội dung</th><th>Người giao</th><th>Người phụ trách</th><th>Hạn</th><th>Trạng thái</th></tr></thead><tbody>${rs.map(t => `<tr class="click ${isLate(t) ? 'late' : ''}" data-tk="${esc(t.id)}"><td data-l="Mã"><b>${esc(t.id)}</b></td><td data-l="Ngày giao">${fdate(t.ngay_giao || t.created_at)}</td><td data-l="Nội dung">${esc(t.noi_dung)}</td><td data-l="Người giao">${esc(userName(t.created_by))}</td><td data-l="Phụ trách">${esc(userName(t.assignee))}</td><td data-l="Hạn" class="${isLate(t) ? 'bad' : ''}">${fdt(t.han)}</td><td>${tStatus(t)}</td></tr>`).join('') || '<tr><td colspan="7" class="note">Không có.</td></tr>'}</tbody></table></div>`;
+  $('#ta-w').onchange = () => { st.who = $('#ta-w').value; V.tasks_all(); };
+  $$('[data-tas]').forEach(b => b.onclick = () => { st.st = b.dataset.tas; V.tasks_all(); });
+  $('#taq').onchange = () => { st.q = $('#taq').value; V.tasks_all(); };
+  $$('[data-who]').forEach(r => r.onclick = () => { st.who = r.dataset.who; st.st = 'open'; V.tasks_all(); });
+  $$('#view [data-tk]').forEach(r => r.onclick = () => taskOpen(r.dataset.tk));
+  $('#ta-x').onclick = () => csvDownload(`DauViec_${today()}.csv`, [['Mã', 'Ngày giao', 'Nội dung', 'Người giao', 'Người phụ trách', 'Hạn hoàn thành', 'Trạng thái', 'Hoàn thành lúc', 'Kết quả', 'Ghi chú'], ...rs.map(t => [t.id, t.ngay_giao, t.noi_dung, userName(t.created_by), userName(t.assignee), fdt(t.han), isLate(t) ? 'Quá hạn' : TST[t.status][0], fdt(t.done_at), t.ket_qua, t.ghi_chu])]);
+};
 
 // ---------- khởi động ----------
 (async () => {

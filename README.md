@@ -6,6 +6,12 @@ Phần mềm quản trị cho nhà máy phân bón Quatar: kinh doanh, kho, sả
 - **Dữ liệu:** Supabase (Postgres + đăng nhập + phân quyền theo vai trò, RLS trên mọi bảng).
 - **Cơ sở dữ liệu:** các file migration nằm trong `db/`, chạy theo thứ tự số.
 
+## Phiên bản 0.9 (10/12/2026)
+- Phân hệ **Công việc → Giao việc** cho mọi tài khoản: mã việc tự động CV-YYMM-###, ngày giao tự động, nội dung, hạn hoàn thành, người phụ trách (chọn từ danh sách tài khoản), ghi chú, file/ảnh đính kèm (không bắt buộc, ≤10 MB, kho riêng tư `viec`).
+- Người phụ trách nhận thông báo (chuông + đẩy ra điện thoại); bấm Bắt đầu / Báo hoàn thành kèm kết quả, ảnh; người giao sửa, chuyển người, hủy, mở lại; lịch sử đầy đủ.
+- CEO: **Tổng hợp đầu việc** của mọi tài khoản, cảnh báo quá hạn, thống kê theo người (quá hạn, tỷ lệ đúng hạn), lọc, xuất CSV; cảnh báo quá hạn trên Tổng quan điều hành.
+- SQL: db/18_tasks.sql, db/19_task_files.sql.
+
 ## Phiên bản 0.8 (10/12/2026)
 - Thông báo đẩy ra điện thoại kể cả khi app đóng (Web Push): máy chủ kiểm tra 5 phút/lần, việc mới gửi ngay (6:00–21:00), việc quá 24 giờ nhắc lại 3 giờ/lần (7:00–19:00). Nút "Gửi thử" trong chuông.
 
