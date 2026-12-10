@@ -3,7 +3,7 @@ const CFG = {
   url: 'https://qfjarxoymmabropgscek.supabase.co',
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmamFyeG95bW1hYnJvcGdzY2VrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMTU1NTgsImV4cCI6MjExMDg5MTU1OH0._ccBX9tTCE_0WxhgkP6hqpmRaTbM3bK5G6L3vExTafo',
   domain: 'erp.quatar.vn',
-  version: '0.6 · 22/11/2026'
+  version: '0.7 · 10/12/2026'
 };
 const SB = window.__SB_MOCK || (await import('https://esm.sh/@supabase/supabase-js@2.45.4')).createClient(CFG.url, CFG.key);
 
@@ -97,9 +97,9 @@ async function afterLogin() {
   PERM = {}; (rm || []).forEach(r => PERM[r.module] = new Set(r.quyen.split(',').map(s => s.trim())));
   $('#login').classList.add('hide'); $('#app').hidden = false;
   meChip(); $('#view').innerHTML = '<p class="note"><span class="spin"></span> Đang tải dữ liệu…</p>';
-  await loadMaster(); route();
+  await loadMaster(); route(); startNotices();
 }
-$('#logout').onclick = async () => { await SB.auth.signOut(); ME = null; D = {}; LOTS = null; location.hash = ''; showLogin(1); };
+$('#logout').onclick = async () => { clearInterval(noteTimer); await SB.auth.signOut(); ME = null; D = {}; LOTS = null; location.hash = ''; showLogin(1); };
 $('#chpw').onclick = () => {
   openSheet(`<div class="row between"><h2>Đổi mật khẩu</h2><button class="btn sm" id="close">Đóng</button></div>
   <div class="field"><label for="c-1">Mật khẩu mới (tối thiểu 8 ký tự)</label><input id="c-1" type="password" autocomplete="new-password"></div>
@@ -194,7 +194,10 @@ V.dash = async () => {
   // NVKD
   const nvs = (D.profiles || []).filter(p => p.role === 'nvkd' && p.active !== false).map(p => ({ n: p.ho_ten, v: byNv[p.id] || 0, t: +tg.find(t => t.ma === p.id)?.doanh_thu || 0 }));
   const mxNv = Math.max(1, ...nvs.map(n => n.t || n.v));
-  const mx = Math.max(perDay, ...days.map(x => x.v)) * 1.12 || 1, under = perDay ? days.filter(x => x.v < perDay).length : 0;
+  const dim = new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate(), weeks = [];
+  for (let w = 0; w * 7 < dim; w++) { const a = w * 7 + 1, b = Math.min(dim, a + 6); weeks.push({ n: w + 1, a, b, v: days.filter(x => x.d >= a && x.d <= b).reduce((s, x) => s + x.v, 0), t: target ? target * (b - a + 1) / dim : 0, future: a > dToday, cur: dToday >= a && dToday <= b }); }
+  const mxW = Math.max(1, ...weeks.map(w => Math.max(w.v, w.t))) * 1.12, underW = weeks.filter(w => !w.future && !w.cur && w.t && w.v < w.t).length;
+  const debtB = (() => { const B = [['Trong hạn', 0, 'var(--leaf)'], ['1–30 ngày', 0, 'var(--amber)'], ['31–60 ngày', 0, '#e07b39'], ['61–90 ngày', 0, 'var(--coral)'], ['> 90 ngày', 0, '#8e1b1b']]; inv.forEach(i => { const rem = (+i.so_tien || 0) - (+i.da_thu || 0); if (rem <= 0) return; const late = Math.floor((new Date(td) - new Date(i.han_tt)) / 864e5); B[late <= 0 ? 0 : late <= 30 ? 1 : late <= 60 ? 2 : late <= 90 ? 3 : 4][1] += rem; }); return B; })(), mxD = Math.max(1, ...debtB.map(b => b[1])) * 1.12;
   // Thiết lập
   const steps = [['dm_kho', 'Kho & vị trí lưu', (D.locations || []).filter(l => !isQuar(l.id)).length], ['dm_ncc', 'Nhà cung cấp', (D.suppliers || []).length], ['dm_nvl', 'Nguyên vật liệu', (D.materials || []).filter(m => m.loai === 'NVL').length], ['dm_bb', 'Bao bì', (D.materials || []).filter(m => m.loai === 'Bao bì').length], ['dm_tp', 'Thành phẩm', (D.products || []).length], ['dm_kh', 'Khách hàng / đại lý', (D.dealers || []).length], ['policy', 'Chính sách chiết khấu', (D.policy_periods || []).length], ['perm', 'Tài khoản người dùng', Math.max(0, (D.profiles || []).length - 1)], ['nhap', 'Tồn đầu kỳ (Nhập kho → Nhập khác)', ops ? (LOTS || []).length : 1]];
   const left = steps.filter(s => !s[2]);
@@ -209,11 +212,12 @@ V.dash = async () => {
    ${ops ? tile('Dưới mức tồn tối thiểu', low.length + ' mã', `trên ${tracked} mã có đặt mức báo`, low.length ? 'warn' : '', 'stock') : ''}
   </div>
   <div class="grid g2">
-   <div class="card"><h3>Doanh thu theo ngày${perDay ? ` – ${under}/${days.length} ngày dưới mức cần đạt` : ''}</h3>
-    ${rev || perDay ? `<div class="bars">${days.map(x => `<i class="${perDay && x.v < perDay ? 'low' : ''}" style="height:${Math.max(x.v / mx * 100, x.v ? 2 : 0)}%" title="${x.d}/${ym.slice(5)}: ${vnd(x.v)}"></i>`).join('')}${perDay ? `<div class="tline" style="bottom:${perDay / mx * 100}%"><span>cần ${tr(perDay)}/ngày</span></div>` : ''}</div><div class="xl">${days.map(x => `<span>${x.d % 3 === 1 ? x.d : ''}</span>`).join('')}</div>` : '<p class="note">Chưa có đơn xuất kho trong tháng.</p>'}</div>
+   <div class="card"><h3>Doanh thu theo tuần – tháng ${ym.slice(5)}/${ym.slice(0, 4)}${target ? ` · ${underW} tuần dưới kế hoạch` : ''}</h3>
+    <div class="vcols">${weeks.map(w => `<div class="vc"><span class="vv">${w.v ? tr(w.v) : ''}</span><div class="vbar"><i class="${w.t && !w.future && w.v < w.t * (w.cur ? (dToday - w.a + 1) / (w.b - w.a + 1) : 1) ? 'low' : ''}" style="height:${w.v / mxW * 100}%"></i>${w.t ? `<b class="vt" style="bottom:${w.t / mxW * 100}%" title="Kế hoạch ${tr(w.t)}"></b>` : ''}</div><span class="vl">Tuần ${w.n}<br><small>${w.a}–${w.b}${w.t ? ' · KH ' + tr(w.t) : ''}</small></span></div>`).join('')}</div>
+    ${!rev && !target ? '<p class="note">Chưa có đơn xuất kho trong tháng.</p>' : ''}${target ? '<p class="note" style="margin:6px 0 0">Vạch đỏ = kế hoạch tuần (chia theo số ngày). Cột cam = tuần chưa đạt.</p>' : ''}</div>
    <div class="card"><h3>Doanh số NVKD${nvs.some(n => n.t) ? ' so mục tiêu tháng' : ' trong tháng'}</h3>
     ${nvs.length ? nvs.map(n => { const p = n.t ? n.v / n.t * 100 : n.v / mxNv * 100; return `<div class="hb"><span title="${esc(n.n)}">${esc(n.n)}</span><span class="tr"><i class="${n.t ? (p < 60 ? 'low' : p < 80 ? 'mid' : '') : ''}" style="width:${Math.min(p, 100)}%"></i></span><span style="text-align:right">${n.t ? Math.round(p) + '%' : tr(n.v)}</span></div>`; }).join('') : '<p class="note">Chưa có tài khoản NVKD.</p>'}</div>
-   <div class="card"><h3>Tuổi nợ phải thu</h3>${du ? `<div class="stackbar">${[['var(--leaf)'], ['var(--amber)'], ['var(--coral)']].map((c, i) => `<i style="width:${ageB[i] / Math.max(1, ageB[0] + ageB[1] + ageB[2]) * 100}%;background:${c[0]}"></i>`).join('')}</div>${['Trong hạn', 'Quá hạn 1–30 ngày', 'Quá hạn > 30 ngày'].map((t, i) => `<div class="row between" style="font-size:14px"><span><span class="dot" style="display:inline-block;margin:0 6px 0 0;background:${['var(--leaf)', 'var(--amber)', 'var(--coral)'][i]}"></span>${t}</span><b>${tr(ageB[i])}</b></div>`).join('')}` : '<p class="note">Chưa có công nợ.</p>'}</div>
+   <div class="card"><h3>Công nợ phải thu theo tuổi nợ${du ? ' · tổng ' + tr(du) : ''}</h3>${du ? `<div class="vcols">${debtB.map(b => `<div class="vc"><span class="vv">${b[1] ? tr(b[1]) : '0'}</span><div class="vbar"><i style="height:${b[1] / mxD * 100}%;background:${b[2]}"></i></div><span class="vl">${b[0]}</span></div>`).join('')}</div>` : '<p class="note">Chưa có công nợ.</p>'}</div>
    <div class="card"><h3>Cảnh báo cần xử lý</h3>${al.slice(0, 12).map(a => `<div class="alert ${a[2] ? 'click' : ''}" ${a[2] && PERM[a[2]] ? `data-go="${a[2]}"` : ''}><span class="dot" style="background:${a[0]}"></span><span>${a[1]}</span></div>`).join('') || '<p class="note">Không có cảnh báo.</p>'}</div>
   </div>
   ${left.length ? `<div class="card" style="margin-top:14px"><h3>Còn ${left.length} bước thiết lập ban đầu</h3><p class="note" style="margin-top:-6px">Dashboard sẽ đầy đủ số liệu khi danh mục, tồn đầu kỳ và đơn hàng được nhập.</p>
@@ -394,10 +398,24 @@ V.perm = async () => {
   await loadMaster('profiles');
   const tabs = `<div class="chips" style="margin-bottom:12px"><span class="chip ${permTab === 'u' ? 'on' : ''}" data-pt="u">Người dùng</span><span class="chip ${permTab === 'm' ? 'on' : ''}" data-pt="m">Ma trận quyền theo vai trò</span></div>`;
   if (permTab === 'm') {
-    const { data } = await SB.from('role_modules').select('*'); const roles = Object.keys(RN);
-    const QN = { X: 'Xem', T: 'Tạo', S: 'Sửa', D: 'Duyệt', H: 'Hủy' };
-    $('#view').innerHTML = tabs + `<div class="scroll"><table class="mx"><thead><tr><th>Bộ phận · phân hệ</th>${roles.map(r => `<th>${RN[r]}</th>`).join('')}</tr></thead><tbody>${DEPTS.map(([k, t]) => `<tr><td colspan="${roles.length + 1}" style="background:var(--panel);font-weight:600">${t}</td></tr>` + Object.keys(VIEWS).filter(v => VIEWS[v].g === k).map(v => `<tr><td>${VIEWS[v].t}</td>${roles.map(r => { const q = data?.find(x => x.role === r && x.module === v)?.quyen; return `<td>${q ? q.split(',').map(s => QN[s] || s).join(', ') : '<span class="note">—</span>'}</td>`; }).join('')}</tr>`).join('')).join('')}</tbody></table></div>
-    <p class="note">CEO và Admin dùng chung vai trò "CEO / Admin" nên có quyền như nhau; phân biệt bằng chức danh và tên đăng nhập riêng. Đổi quyền theo vai trò: báo đội triển khai.</p>`;
+    const { data } = await SB.from('role_modules').select('*'); const roles = Object.keys(RN), ed = ME.role === 'ceo';
+    const QN = { X: 'Xem', T: 'Tạo', S: 'Sửa', D: 'Duyệt', H: 'Hủy' }, QK = Object.keys(QN);
+    const get = (r, v) => (data || []).find(x => x.role === r && x.module === v)?.quyen.split(',').map(s => s.trim()).filter(Boolean) || [];
+    const locked = (r, v) => r === 'ceo' && v === 'perm';
+    const cell = (r, v) => { const q = get(r, v); if (!ed) return q.length ? q.map(s => QN[s] || s).join(', ') : '<span class="note">—</span>';
+      return `<div class="qbox" data-cell="${r}|${v}">${QK.map(k => `<label class="qk ${q.includes(k) ? 'on' : ''}" title="${QN[k]}"><input type="checkbox" value="${k}" ${q.includes(k) ? 'checked' : ''} ${locked(r, v) || (!q.includes(k) && q.length >= 4) ? 'disabled' : ''}>${QN[k]}</label>`).join('')}</div>`; };
+    $('#view').innerHTML = tabs + `<p class="note" style="margin-top:0">${ed ? 'Tích chọn quyền cho từng vai trò ở từng phân hệ (tối đa 4 quyền / ô). Lưu ngay khi tích. Bỏ hết quyền = vai trò đó không thấy phân hệ.' : 'Chỉ CEO / Admin được chỉnh ma trận quyền.'}</p>
+    <div class="scroll"><table class="mx"><thead><tr><th style="min-width:190px">Bộ phận · phân hệ</th>${roles.map(r => `<th style="min-width:150px">${RN[r]}</th>`).join('')}</tr></thead><tbody>${DEPTS.map(([k, t]) => `<tr><td colspan="${roles.length + 1}" style="background:var(--panel);font-weight:600">${t}</td></tr>` + Object.keys(VIEWS).filter(v => VIEWS[v].g === k).map(v => `<tr><td>${VIEWS[v].t}</td>${roles.map(r => `<td>${cell(r, v)}</td>`).join('')}</tr>`).join('')).join('')}</tbody></table></div>
+    <p class="note">CEO và Admin dùng chung vai trò "CEO / Admin" nên quyền như nhau. Quyền "Người dùng & phân quyền" của CEO / Admin được khóa để không tự khóa mình. Ma trận quyết định menu và nút thao tác hiện cho từng vai trò; các bước duyệt nghiệp vụ trên máy chủ vẫn theo đúng vai trò quy định (ví dụ chỉ CEO duyệt lệnh SX). Người dùng đang đăng nhập cần tải lại app để nhận quyền mới.</p>`;
+    $$('#view [data-cell]').forEach(box => box.onchange = async () => {
+      const [r, v] = box.dataset.cell.split('|'), q = $$('input', box).filter(i => i.checked).map(i => i.value);
+      if (q.length > 4) { toast('Tối đa 4 quyền cho một ô'); return V.perm(); }
+      let res = await SB.from('role_modules').delete().eq('role', r).eq('module', v);
+      if (!res.error && q.length) res = await SB.from('role_modules').insert({ role: r, module: v, quyen: q.join(',') });
+      if (res.error) { toast(errMsg(res.error)); return V.perm(); }
+      if (r === ME.role) { PERM = {}; const { data: rm } = await SB.from('role_modules').select('module,quyen').eq('role', ME.role); (rm || []).forEach(x => PERM[x.module] = new Set(x.quyen.split(','))); nav(); }
+      toast(`${RN[r]} · ${VIEWS[v].t}: ${q.length ? q.map(s => QN[s]).join(', ') : 'không có quyền'}`); V.perm();
+    });
   } else {
     const us = [...D.profiles].sort((a, b) => (a.role > b.role) - (a.role < b.role) || a.ho_ten.localeCompare(b.ho_ten, 'vi'));
     $('#view').innerHTML = tabs + `<div class="row between" style="margin-bottom:10px"><p class="note" style="margin:0">${us.filter(u => u.active !== false).length} tài khoản đang hoạt động.</p><button class="btn pri" id="ua">+ Tạo tài khoản</button></div>
@@ -1353,6 +1371,77 @@ V.hr = async () => {
     `<div class="card"><h3>Lịch sử của tôi tháng này</h3>${A.filter(a => a.user_id === ME.id).map(a => `<div class="alert"><span>${ftime(a.ts)}</span><span>${esc(a.loai)}</span></div>`).join('') || '<p class="note">Chưa có.</p>'}</div>`}`;
   $$('[data-att]').forEach(b => b.onclick = async () => { const { error } = await SB.from('attendance').insert({ offline_id: crypto.randomUUID?.(), user_id: ME.id, loai: b.dataset.att }); toast(error ? errMsg(error) : b.dataset.att + ' lúc ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })); V.hr(); });
   $('#hr-x') && ($('#hr-x').onclick = () => csvDownload(`ChamCong_${ym}.csv`, [['Nhân viên', 'Vai trò', 'Ngày', 'Vào ca', 'Ra ca'], ...(D.profiles || []).flatMap(p => [...(sum[p.id]?.days || [])].sort().map(d => { const r = A.filter(a => a.user_id === p.id && dayKey(a) === d); return [p.ho_ten, rl(p), d, ftime(r.filter(a => a.loai === 'Vào ca').at(-1)?.ts), ftime(r.find(a => a.loai === 'Ra ca')?.ts)]; }))]));
+};
+
+// ---------- CHUÔNG THÔNG BÁO ----------
+// Mỗi vai trò nhận việc đang chờ mình; CEO / Admin nhận thêm việc ách tắc của các bộ phận khác (quá 24 giờ).
+let NOTES = [], noteTimer = null;
+const ageH = ts => ts ? (Date.now() - new Date(ts).getTime()) / 3600e3 : 0;
+const ageTxt = h => h < 1 ? 'vừa xong' : h < 24 ? Math.floor(h) + ' giờ' : Math.floor(h / 24) + ' ngày';
+async function buildNotices() {
+  const r = ME.role, N = [], add = (key, lvl, text, go, ts) => N.push({ key, lvl, text, go, ts, h: ageH(ts) });
+  const st = (t, f) => qd(f(SB.from(t)));
+  if (['ceo', 'gsv', 'ke_toan', 'to_truong', 'nvkd', 'dai_ly'].includes(r)) {
+    const O = await st('orders', q => q.select('id,status,dealer_id,created_at,created_by,nvkd_id').in('status', ['cho_gsv', 'cho_kt', 'cho_ceo', 'cho_xuat', 'xep_xe', 'da_xuat', 'da_giao', 'tra_lai']).limit(500));
+    const dn = o => dlr(o.dealer_id)?.ten || o.dealer_id, mine = { ceo: ['cho_ceo'], gsv: ['cho_gsv'], ke_toan: ['cho_kt', 'cho_xuat', 'da_xuat', 'da_giao'], to_truong: ['xep_xe'] }[r] || [];
+    const lbl = { cho_gsv: 'chờ GSV duyệt', cho_kt: 'chờ Kế toán duyệt', cho_ceo: 'chờ CEO duyệt ngoại lệ', cho_xuat: 'chờ xếp xe', xep_xe: 'chờ xuất kho', da_xuat: 'chờ xác nhận đã giao', da_giao: 'chờ ghi hóa đơn, công nợ' };
+    O.forEach(o => {
+      if (mine.includes(o.status)) add('o:' + o.id + ':' + o.status, o.status === 'cho_ceo' ? 'red' : ageH(o.created_at) > 24 ? 'red' : 'blue', `Đơn <b>${esc(o.id)}</b> · ${esc(dn(o))} ${lbl[o.status]}`, 'orders', o.created_at);
+      else if (r === 'ceo' && lbl[o.status] && ageH(o.created_at) > 24) add('oc:' + o.id + ':' + o.status, 'amber', `Ách tắc: đơn <b>${esc(o.id)}</b> ${lbl[o.status]} đã ${ageTxt(ageH(o.created_at))}`, 'orders', o.created_at);
+      if (o.status === 'tra_lai' && (o.created_by === ME.id || o.nvkd_id === ME.id)) add('or:' + o.id, 'red', `Đơn <b>${esc(o.id)}</b> bị trả lại – cần sửa và gửi lại`, 'orders', o.created_at);
+    });
+  }
+  if (r === 'ceo') {
+    (await st('production_orders', q => q.select('id,sku,created_at').eq('status', 'cho_ceo'))).forEach(p => add('l:' + p.id, 'red', `Lệnh SX <b>${esc(p.id)}</b> ${esc(prodName(p.sku))} chờ CEO duyệt`, 'inbox', p.created_at));
+    (await st('defects', q => q.select('id,de_xuat,ts').eq('status', 'cho_ceo'))).forEach(d => add('d:' + d.id, 'red', `Hàng lỗi <b>${esc(d.id)}</b> đề xuất ${esc(d.de_xuat)} – chờ CEO duyệt`, 'defect', d.ts));
+    (await st('stocktakes', q => q.select('id,ky,mo_luc').eq('status', 'cho_ceo'))).forEach(k => add('k:' + k.id, 'red', `Kiểm kê <b>${esc(k.ky)}</b> chờ CEO duyệt`, 'count', k.mo_luc));
+  }
+  if (['ceo', 'ke_toan'].includes(r)) {
+    await loadDebt(); Object.values(DEBT).filter(x => +x.qua_han_ngay > 0).forEach(x => add('n:' + x.dealer_id, +x.qua_han_ngay > 30 ? 'red' : 'amber', `<b>${esc(x.ten)}</b> nợ quá hạn ${x.qua_han_ngay} ngày (${vnd(x.qua_han_tien)})`, 'dealers'));
+  }
+  if (r === 'ke_toan') (await st('purchase_orders', q => q.select('id,material_ma,created_at').eq('status', 'de_nghi'))).forEach(p => add('p:' + p.id, 'blue', `PO <b>${esc(p.id)}</b> ${esc(itName(p.material_ma))} chờ đặt NCC`, 'buy', p.created_at));
+  if (r === 'to_truong' || r === 'ceo') {
+    if (r === 'to_truong') {
+      (await st('production_orders', q => q.select('id,sku,status,duyet_luc,created_at').in('status', ['cho_can', 'dang_can']))).forEach(p => add('lc:' + p.id, ageH(p.duyet_luc || p.created_at) > 24 ? 'red' : 'blue', `Lệnh SX <b>${esc(p.id)}</b> ${esc(prodName(p.sku))} ${p.status === 'cho_can' ? 'đã duyệt – chờ cân' : 'đang cân dở'}`, 'prod', p.duyet_luc || p.created_at));
+      (await st('iqc_checks', q => q.select('id,lot_code,material_ma,ts').eq('status', 'cho_lay_mau'))).forEach(q => add('q:' + q.id, ageH(q.ts) > 24 ? 'red' : 'blue', `IQC lô <b>${esc(q.lot_code)}</b> ${esc(itName(q.material_ma))} chờ lấy mẫu`, 'qc', q.ts));
+      (await st('defects', q => q.select('id,nguon,ts').eq('status', 'cho_de_xuat'))).forEach(d => add('dp:' + d.id, 'amber', `Hàng lỗi <b>${esc(d.id)}</b> (${esc(d.nguon)}) chờ đề xuất xử lý`, 'defect', d.ts));
+      (await st('stocktakes', q => q.select('id,ky,mo_luc').eq('status', 'dang_dem'))).forEach(k => add('kd:' + k.id, 'amber', `Kiểm kê <b>${esc(k.ky)}</b> đang đếm – chưa gửi duyệt`, 'count', k.mo_luc));
+      (await st('repair_requests', q => q.select('id,mo_ta,ts').neq('status', 'Đã xong'))).forEach(x => add('rp:' + x.id, 'amber', `Sửa chữa <b>${esc(x.id)}</b>: ${esc(x.mo_ta)}`, 'maint', x.ts));
+    }
+    (D.machines || []).filter(m => m.active !== false && m.han_ke_tiep && m.han_ke_tiep < today()).forEach(m => add('m:' + m.id, 'amber', `Bảo trì <b>${esc(m.ten)}</b> quá hạn từ ${fdate(m.han_ke_tiep)}`, 'maint'));
+    if (opsRole()) { await loadLots(); [...(D.materials || []), ...(D.products || [])].filter(x => +x.muc_bao_ton > 0).forEach(x => { const c = x.ma || x.sku, t = ton(c); if (t < +x.muc_bao_ton) add('s:' + c, 'amber', `<b>${esc(x.ten)}</b> còn ${num(t)}, dưới mức báo ${num(x.muc_bao_ton)}`, r === 'ceo' ? 'stock' : 'stock'); }); }
+  }
+  if (!['dai_ly', 'ceo'].includes(r) && PERM.hr && new Date(Date.now() + 7 * 3600e3).getUTCHours() >= 8) {
+    const a = await st('attendance', q => q.select('id,ts').eq('user_id', ME.id).gte('ts', today() + 'T00:00:00+07:00').limit(1));
+    if (!a.length) add('att:' + today(), 'amber', 'Bạn chưa chấm công <b>vào ca</b> hôm nay', 'hr');
+  }
+  return N.sort((a, b) => ({ red: 0, amber: 1, blue: 2 }[a.lvl] - { red: 0, amber: 1, blue: 2 }[b.lvl]) || b.h - a.h);
+}
+const seenKey = () => 'quatar-seen-' + ME.id;
+const getSeen = () => { try { return new Set(JSON.parse(localStorage.getItem(seenKey()) || '[]')); } catch { return new Set(); } };
+async function refreshNotices(first) {
+  if (!ME) return;
+  try { NOTES = await buildNotices(); } catch { return; }
+  const seen = getSeen(), fresh = NOTES.filter(n => !seen.has(n.key));
+  const b = $('#bell-n'); b.hidden = !NOTES.length; b.textContent = NOTES.length > 99 ? '99+' : NOTES.length; b.classList.toggle('hot', fresh.length > 0);
+  // Báo ra ngoài màn hình khi app đang mở / chạy nền (bản đẩy khi đóng app cần bật ở máy chủ)
+  if (!first && fresh.length && 'Notification' in window && Notification.permission === 'granted') {
+    const reg = await navigator.serviceWorker?.getRegistration(); const body = fresh.slice(0, 3).map(n => n.text.replace(/<[^>]+>/g, '')).join('\n') + (fresh.length > 3 ? `\n… và ${fresh.length - 3} việc khác` : '');
+    const opt = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'quatar-tasks', renotify: true, data: { url: location.pathname + '#' + fresh[0].go } };
+    reg ? reg.showNotification(`ERP Quatar · ${fresh.length} việc mới`, opt) : new Notification(`ERP Quatar · ${fresh.length} việc mới`, opt);
+    try { localStorage.setItem(seenKey(), JSON.stringify([...seen, ...fresh.map(n => n.key)].slice(-500))); } catch { }
+  }
+}
+function startNotices() { clearInterval(noteTimer); refreshNotices(true); noteTimer = setInterval(() => refreshNotices(false), 120000); }
+$('#bell').onclick = () => {
+  const seen = getSeen(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  openSheet(`<div class="row between"><h2>Thông báo · ${NOTES.length} việc</h2><button class="btn sm" id="close">Đóng</button></div>
+  ${perm === 'default' ? '<div class="card" style="margin-bottom:10px"><b>Bật thông báo ra màn hình điện thoại</b><p class="note" style="margin:4px 0 8px">Để nhận nhắc việc như tin Zalo. iPhone: cần cài app ra màn hình chính trước.</p><button class="btn pri" id="nt-on">Bật thông báo</button></div>' : perm === 'denied' ? '<p class="note bad">Thông báo đang bị chặn. Mở cài đặt trình duyệt / ứng dụng để cho phép.</p>' : ''}
+  ${NOTES.map(n => `<div class="alert click" data-ngo="${n.go}"><span class="dot" style="background:${n.lvl === 'red' ? 'var(--coral)' : n.lvl === 'amber' ? 'var(--amber)' : 'var(--blue)'}"></span><span style="flex:1">${seen.has(n.key) ? '' : '<span class="pill p-bad" style="margin-right:6px">Mới</span>'}${n.text}${n.ts ? `<br><span class="note">${n.h > 24 ? '⏰ Đã ' : ''}${ageTxt(n.h)}${n.h > 24 ? ' – cần xử lý ngay' : ' trước'}</span>` : ''}</span></div>`).join('') || '<p class="note">Không có việc nào đang chờ bạn. 👍</p>'}`);
+  try { localStorage.setItem(seenKey(), JSON.stringify([...seen, ...NOTES.map(n => n.key)].slice(-500))); } catch { }
+  $('#bell-n').classList.remove('hot');
+  $$('#sheet [data-ngo]').forEach(x => x.onclick = () => { closeSheet(); location.hash = x.dataset.ngo; });
+  $('#nt-on') && ($('#nt-on').onclick = async () => { const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Đã bật thông báo' : 'Chưa được cho phép'); $('#bell').onclick(); if (p === 'granted') window.__pushSubscribe?.(); });
 };
 
 // ---------- khởi động ----------
