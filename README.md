@@ -6,6 +6,10 @@ Phần mềm quản trị cho nhà máy phân bón Quatar: kinh doanh, kho, sả
 - **Dữ liệu:** Supabase (Postgres + đăng nhập + phân quyền theo vai trò, RLS trên mọi bảng).
 - **Cơ sở dữ liệu:** các file migration nằm trong `db/`, chạy theo thứ tự số.
 
+## Phiên bản 0.10 (10/12/2026)
+- Cố định tiêu đề: thanh tiêu đề trang luôn ở trên cùng (cả điện thoại); dòng tiêu đề cột của mọi bảng đứng yên khi kéo dữ liệu; cột đầu ma trận quyền cố định khi kéo ngang; tiêu đề khung chi tiết (drawer) cố định.
+- Điện thoại: thanh tiêu đề gọn 1 dòng; bấm ảnh đại diện để Đổi mật khẩu / Đăng xuất.
+
 ## Phiên bản 0.9 (10/12/2026)
 - Phân hệ **Công việc → Giao việc** cho mọi tài khoản: mã việc tự động CV-YYMM-###, ngày giao tự động, nội dung, hạn hoàn thành, người phụ trách (chọn từ danh sách tài khoản), ghi chú, file/ảnh đính kèm (không bắt buộc, ≤10 MB, kho riêng tư `viec`).
 - Người phụ trách nhận thông báo (chuông + đẩy ra điện thoại); bấm Bắt đầu / Báo hoàn thành kèm kết quả, ảnh; người giao sửa, chuyển người, hủy, mở lại; lịch sử đầy đủ.

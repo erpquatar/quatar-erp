@@ -3,7 +3,7 @@ const CFG = {
   url: 'https://qfjarxoymmabropgscek.supabase.co',
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmamFyeG95bW1hYnJvcGdzY2VrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMTU1NTgsImV4cCI6MjExMDg5MTU1OH0._ccBX9tTCE_0WxhgkP6hqpmRaTbM3bK5G6L3vExTafo',
   domain: 'erp.quatar.vn',
-  version: '0.9 · 10/12/2026'
+  version: '0.10 · 10/12/2026'
 };
 const SB = window.__SB_MOCK || (await import('https://esm.sh/@supabase/supabase-js@2.45.4')).createClient(CFG.url, CFG.key);
 
@@ -102,6 +102,9 @@ async function afterLogin() {
   await loadMaster(); route(); startNotices();
 }
 $('#logout').onclick = async () => { clearInterval(noteTimer); await SB.auth.signOut(); ME = null; D = {}; LOTS = null; location.hash = ''; showLogin(1); };
+// tiêu đề cố định: đo chiều cao thanh tiêu đề
+{ const tp = document.querySelector('.top'); const setH = () => document.documentElement.style.setProperty('--toph', (tp?.offsetHeight || 72) + 'px'); if (tp && 'ResizeObserver' in window) new ResizeObserver(setH).observe(tp); setH(); addEventListener('resize', setH); }
+$('#me').onclick = () => { if (innerWidth > 600 || !ME) return; openSheet(`<div class="row between"><h2>Tài khoản</h2><button class="btn sm" id="close">Đóng</button></div><div class="me mes" style="margin:12px 0">${$('#me').innerHTML}</div><div class="row"><button class="btn" id="m-pw">Đổi mật khẩu</button><button class="btn" id="m-out">Đăng xuất</button></div>`); $('#m-pw').onclick = () => { closeSheet(); $('#chpw').click(); }; $('#m-out').onclick = () => { closeSheet(); $('#logout').click(); }; };
 $('#chpw').onclick = () => {
   openSheet(`<div class="row between"><h2>Đổi mật khẩu</h2><button class="btn sm" id="close">Đóng</button></div>
   <div class="field"><label for="c-1">Mật khẩu mới (tối thiểu 8 ký tự)</label><input id="c-1" type="password" autocomplete="new-password"></div>

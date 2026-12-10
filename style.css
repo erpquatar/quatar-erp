@@ -203,3 +203,15 @@ td,th{overflow-wrap:anywhere}
 .tfiles img{width:110px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
 .tfile{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;text-decoration:none;color:var(--ink);max-width:100%;overflow-wrap:anywhere}
 tr.late td{background:#fdeeee}
+/* v0.10: tiêu đề cố định khi cuộn */
+:root{--toph:72px}
+.scroll{overflow:auto;max-height:calc(100dvh - var(--toph) - 20px)}
+.scroll thead th{position:sticky;top:0;z-index:2;background:var(--thbg,var(--bg));box-shadow:inset 0 -1px 0 var(--line)}
+.card .scroll{--thbg:var(--panel)}
+.mx tbody td:first-child,.mx thead th:first-child{position:sticky;left:0;z-index:1;background:var(--thbg,var(--bg))}
+.mx thead th:first-child{z-index:3}
+.sheet>.row.between:first-child{position:sticky;top:-18px;z-index:4;background:var(--bg);margin:-18px -20px 8px;padding:14px 20px 10px;border-bottom:1px solid var(--line)}
+@media(max-width:860px){.top{position:sticky;top:0;z-index:6;flex-wrap:nowrap;padding:8px 16px;gap:8px;box-shadow:0 2px 6px #0001}.top>div:first-child{min-width:0}.top h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crumb{display:none}.who{flex-wrap:nowrap;flex:none}}
+@media(max-width:600px){.top h1{font-size:18px}.me>span:not(.av){display:none}.me{cursor:pointer}#chpw,#logout{display:none}}
+.mes>span{display:block!important}
+@media(max-width:600px){.scroll:has(>table.stack){max-height:none;overflow:visible}}
