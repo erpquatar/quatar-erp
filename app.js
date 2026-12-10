@@ -3,7 +3,7 @@ const CFG = {
   url: 'https://qfjarxoymmabropgscek.supabase.co',
   key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmamFyeG95bW1hYnJvcGdzY2VrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMTU1NTgsImV4cCI6MjExMDg5MTU1OH0._ccBX9tTCE_0WxhgkP6hqpmRaTbM3bK5G6L3vExTafo',
   domain: 'erp.quatar.vn',
-  version: '0.7 · 10/12/2026'
+  version: '0.8 · 10/12/2026'
 };
 const SB = window.__SB_MOCK || (await import('https://esm.sh/@supabase/supabase-js@2.45.4')).createClient(CFG.url, CFG.key);
 
@@ -1432,17 +1432,36 @@ async function refreshNotices(first) {
     try { localStorage.setItem(seenKey(), JSON.stringify([...seen, ...fresh.map(n => n.key)].slice(-500))); } catch { }
   }
 }
-function startNotices() { clearInterval(noteTimer); refreshNotices(true); noteTimer = setInterval(() => refreshNotices(false), 120000); }
+function startNotices() { clearInterval(noteTimer); refreshNotices(true); if ('Notification' in window && Notification.permission === 'granted') window.__pushSubscribe(true); noteTimer = setInterval(() => refreshNotices(false), 120000); }
 $('#bell').onclick = () => {
   const seen = getSeen(), perm = 'Notification' in window ? Notification.permission : 'unsupported';
   openSheet(`<div class="row between"><h2>Thông báo · ${NOTES.length} việc</h2><button class="btn sm" id="close">Đóng</button></div>
-  ${perm === 'default' ? '<div class="card" style="margin-bottom:10px"><b>Bật thông báo ra màn hình điện thoại</b><p class="note" style="margin:4px 0 8px">Để nhận nhắc việc như tin Zalo. iPhone: cần cài app ra màn hình chính trước.</p><button class="btn pri" id="nt-on">Bật thông báo</button></div>' : perm === 'denied' ? '<p class="note bad">Thông báo đang bị chặn. Mở cài đặt trình duyệt / ứng dụng để cho phép.</p>' : ''}
+  ${perm === 'default' ? '<div class="card" style="margin-bottom:10px"><b>Bật thông báo ra màn hình điện thoại</b><p class="note" style="margin:4px 0 8px">Để nhận nhắc việc như tin Zalo. iPhone: cần cài app ra màn hình chính trước.</p><button class="btn pri" id="nt-on">Bật thông báo</button></div>' : perm === 'denied' ? '<p class="note bad">Thông báo đang bị chặn. Mở cài đặt trình duyệt / ứng dụng để cho phép.</p>' : perm === 'granted' ? '<div class="row between card" style="margin-bottom:10px;padding:10px 12px"><span class="note" style="margin:0">✅ Thiết bị này đã bật nhận nhắc việc, kể cả khi đóng app.</span><button class="btn sm" id="nt-test">Gửi thử</button></div>' : ''}
   ${NOTES.map(n => `<div class="alert click" data-ngo="${n.go}"><span class="dot" style="background:${n.lvl === 'red' ? 'var(--coral)' : n.lvl === 'amber' ? 'var(--amber)' : 'var(--blue)'}"></span><span style="flex:1">${seen.has(n.key) ? '' : '<span class="pill p-bad" style="margin-right:6px">Mới</span>'}${n.text}${n.ts ? `<br><span class="note">${n.h > 24 ? '⏰ Đã ' : ''}${ageTxt(n.h)}${n.h > 24 ? ' – cần xử lý ngay' : ' trước'}</span>` : ''}</span></div>`).join('') || '<p class="note">Không có việc nào đang chờ bạn. 👍</p>'}`);
   try { localStorage.setItem(seenKey(), JSON.stringify([...seen, ...NOTES.map(n => n.key)].slice(-500))); } catch { }
   $('#bell-n').classList.remove('hot');
   $$('#sheet [data-ngo]').forEach(x => x.onclick = () => { closeSheet(); location.hash = x.dataset.ngo; });
   $('#nt-on') && ($('#nt-on').onclick = async () => { const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Đã bật thông báo' : 'Chưa được cho phép'); $('#bell').onclick(); if (p === 'granted') window.__pushSubscribe?.(); });
+  $('#nt-test') && ($('#nt-test').onclick = async () => { await window.__pushSubscribe(true); pushTest(); });
 };
+
+// ---------- THÔNG BÁO ĐẨY (khi app đóng) ----------
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); };
+window.__pushSubscribe = async (quiet) => {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { if (!quiet) toast(/iphone|ipad/i.test(navigator.userAgent) ? 'iPhone: cài app ra màn hình chính rồi mở app từ biểu tượng để bật thông báo' : 'Trình duyệt này chưa hỗ trợ thông báo đẩy'); return false; }
+    if (Notification.permission !== 'granted') return false;
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) { const { data, error } = await SB.functions.invoke('push-remind', { body: { action: 'public_key' } }); if (error || !data?.key) throw new Error('Không lấy được khóa thông báo'); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.key) }); }
+    const j = sub.toJSON();
+    const { error } = await SB.from('push_subscriptions').upsert({ endpoint: j.endpoint, user_id: ME.id, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) });
+    if (error) { await sub.unsubscribe(); return window.__pushSubscribe(quiet); }
+    if (!quiet) toast('Điện thoại này sẽ nhận nhắc việc kể cả khi đóng app');
+    return true;
+  } catch (e) { if (!quiet) toast(errMsg(e)); return false; }
+};
+async function pushTest() { const { data, error } = await SB.functions.invoke('push-remind', { body: { action: 'test' } }); let m = data?.error; if (error) { try { m = (await error.context.json()).error; } catch { m = error.message; } } toast(m ? m : `Đã gửi thử tới ${data.sent}/${data.devices} thiết bị`); }
 
 // ---------- khởi động ----------
 (async () => {

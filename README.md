@@ -6,6 +6,9 @@ Phần mềm quản trị cho nhà máy phân bón Quatar: kinh doanh, kho, sả
 - **Dữ liệu:** Supabase (Postgres + đăng nhập + phân quyền theo vai trò, RLS trên mọi bảng).
 - **Cơ sở dữ liệu:** các file migration nằm trong `db/`, chạy theo thứ tự số.
 
+## Phiên bản 0.8 (10/12/2026)
+- Thông báo đẩy ra điện thoại kể cả khi app đóng (Web Push): máy chủ kiểm tra 5 phút/lần, việc mới gửi ngay (6:00–21:00), việc quá 24 giờ nhắc lại 3 giờ/lần (7:00–19:00). Nút "Gửi thử" trong chuông.
+
 ## Phiên bản 0.7 (10/12/2026)
 - Chuông thông báo: mỗi vai trò thấy việc đang chờ mình, việc quá 24 giờ được nhắc đỏ; CEO / Admin thấy thêm việc ách tắc của các bộ phận. Bật thông báo để nhận nhắc ra màn hình điện thoại khi app đang mở hoặc chạy nền.
 - Ma trận phân quyền chỉnh trực tiếp (CEO / Admin): mỗi ô chọn tối đa 4 quyền Xem, Tạo, Sửa, Duyệt, Hủy.
